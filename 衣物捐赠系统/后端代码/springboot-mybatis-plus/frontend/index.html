@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue App</title>
+    <!-- 引入 Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- 引入 Axios -->
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <!-- 引入 iView CSS 和 JS -->
+    <link rel="stylesheet" href="./node_modules/iview/dist/styles/iview.css">
+    <script src="./node_modules/iview/dist/iview.min.js"></script>
+</head>
+<body>
+<div id="app">
+    <div>{{ msg }}</div>
+    <i-button type="primary">Primary</i-button>
+    <i-table border :columns="title" :data="tableData" @on-selection-change="select"></i-table>
+</div>
+
+<script>
+    const { createApp } = Vue;
+
+    const app = createApp({
+        data() {
+            return {
+                msg: 'Hello, xiuxiu!',
+                tableData: [],
+                pageInfo: {
+                    current: 1,
+                    pageSize: 10,
+                    username: ''
+                },
+                title: [
+                    {
+                        type: 'selection',
+                        width: 60,
+                        align: 'center'
+                    },
+                    {
+                        title: '姓名',
+                        key: 'name'
+                    },
+                    {
+                        title: '年龄',
+                        key: 'age'
+                    },
+                    {
+                        title: '地址',
+                        key: 'address'
+                    }
+                ]
+            };
+        },
+        created() {
+            this.getList();
+        },
+        methods: {
+            getList() {
+                axios.get('http://localhost:8080/user/page')
+                    .then(res => {
+                        console.log(res);
+                        // 假设后端返回的分页对象中 records 是用户列表
+                        this.tableData = res.data.records || [];
+                    })
+                    .catch(err => {
+                        console.error('请求失败:', err);
+                    });
+            },
+            select(selection) {
+                console.log('选中项变化:', selection);
+            }
+        }
+    });
+
+    // 全局注册 iView 组件
+    for (let component in iview) {
+        app.component(component, iview[component]);
+    }
+
+    app.mount('#app');
+</script>
+</body>
+</html>

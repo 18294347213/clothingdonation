@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- 基础元信息 -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户管理系统</title>
+
+    <!-- 引入依赖 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>      <!-- Vue3核心库 -->
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>       <!-- HTTP请求库 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">  <!-- ElementPlus样式 -->
+    <script src="https://unpkg.com/element-plus/dist/index.full.js"></script>     <!-- ElementPlus组件库 -->
+</head>
+<body>
+<div id="app">
+    <!-- ElementPlus容器布局 -->
+    <el-container style="padding: 20px;">
+        <el-main>
+            <!-- 操作按钮区 -->
+            <div style="margin-bottom: 20px;">
+                <el-button type="primary" @click="handleAdd">新增用户</el-button>
+            </div>
+
+            <!-- 数据表格 -->
+            <el-table :data="tableData" border stripe>
+                <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                <el-table-column prop="username" label="用户名"></el-table-column>
+                <el-table-column prop="password" label="密码"></el-table-column>
+                <el-table-column prop="email" label="邮箱"></el-table-column>
+                <el-table-column prop="city" label="城市"></el-table-column>
+                <!-- 操作列 -->
+                <el-table-column label="操作" width="180">
+                    <template #default="scope">
+                        <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                        <el-button size="small" type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <!-- 分页组件 -->
+            <el-pagination
+                    style="margin-top: 20px;"
+                    @current-change="handlePageChange"
+                    :current-page="currentPage"
+                    :page-size="pageSize"
+                    layout="total, prev, pager, next"
+                    :total="total">
+            </el-pagination>
+
+            <!-- 表单对话框 -->
+            <el-dialog v-model="dialogVisible" :title="dialogTitle" width="30%">
+                <el-form :model="form" :rules="rules" ref="formRef" label-width="80px">
+                    <el-form-item label="用户名" prop="username">
+                        <el-input v-model="form.username"></el-input>
+                    </el-form-item>
+                    <el-form-item label="密码" prop="password">
+                        <el-input v-model="form.password"></el-input>
+                    </el-form-item>
+                    <el-form-item label="邮箱" prop="email">
+                        <el-input v-model="form.email"></el-input>
+                    </el-form-item>
+                    <el-form-item label="城市">
+                        <el-input v-model="form.city"></el-input>
+                    </el-form-item>
+                </el-form>
+                <template #footer>
+                    <el-button @click="dialogVisible = false">取消</el-button>
+                    <el-button type="primary" @click="submitForm">确认</el-button>
+                </template>
+            </el-dialog>
+        </el-main>
+    </el-container>
+</div>
+
+<script>
+    const { createApp } = Vue;
+    const { ElMessage, ElMessageBox } = ElementPlus;  // 引入ElementPlus消息组件
+
+    const app = createApp({
+        data() {
+            return {
+                tableData: [],      // 表格数据
+                currentPage: 1,     // 当前页码
+                pageSize: 15,       // 每页条数
+                total: 0,           // 总数据量
+                dialogVisible: false, // 对话框显示状态
+                dialogTitle: '新增用户', // 对话框标题
+                form: {             // 表单数据对象
+                    id: null,
+                    username: '',
+                    password: '',
+                    email: '',
+                    city: ''
+                },
+                rules: {            // 表单验证规则
+                    username: [
+                        { required: true, message: '请输入用户名', trigger: 'blur' }
+                    ],
+                    password: [
+                        { required: true, message: '请输入密码', trigger: 'blur' }
+                    ],
+                    email: [
+                        { required: true, message: '请输入邮箱', trigger: 'blur' },
+                        { type: 'email', message: '请输入正确的邮箱格式', trigger: 'blur' }
+                    ]
+                }
+            };
+        },
+        created() {
+            this.fetchData();  // 组件创建时自动加载数据
+        },
+        methods: {
+            // 获取分页数据
+            fetchData() {
+                axios.get('http://localhost:8080/user/page', {
+                    params: {  // 请求参数
+                        current: this.currentPage,
+                        size: this.pageSize
+                    }
+                }).then(res => {
+                    this.tableData = res.data.records;  // 绑定表格数据
+                    this.total = res.data.total;       // 更新总条数
+                }).catch(err => {
+                    ElMessage.error('数据加载失败');
+                });
+            },
+
+            // 打开新增对话框
+            handleAdd() {
+                this.dialogTitle = '新增用户';
+                this.form = { id: null, username: '', password: '', email: '', city: '' };
+                this.dialogVisible = true;
+            },
+
+            // 打开编辑对话框（数据回显）
+            handleEdit(row) {
+                this.dialogTitle = '编辑用户';
+                this.form = { ...row };  // 浅拷贝行数据到表单
+                this.dialogVisible = true;
+            },
+
+            // 删除操作
+            handleDelete(id) {
+                ElMessageBox.confirm('确认删除该用户吗？', '警告', {
+                    confirmButtonText: '确认',
+                    cancelButtonText: '取消',
+                    type: 'warning'
+                }).then(() => {
+                    axios.post('http://localhost:8080/user/delete', [id]) // 发送删除请求
+                        .then(() => {
+                            ElMessage.success('删除成功');
+                            this.fetchData();  // 刷新数据
+                        })
+                        .catch(() => ElMessage.error('删除失败'));
+                }).catch(() => {});
+            },
+
+            // 提交表单（新增/编辑）
+            submitForm() {
+                this.$refs.formRef.validate(valid => {
+                    if (valid) {
+                        axios.post('http://localhost:8080/user/save', this.form)
+                            .then(() => {
+                                ElMessage.success('操作成功');
+                                this.dialogVisible = false;
+                                this.fetchData();  // 刷新数据
+                            })
+                            .catch(() => ElMessage.error('操作失败'));
+                    }
+                });
+            },
+
+            // 分页切换
+            handlePageChange(page) {
+                this.currentPage = page;  // 更新当前页码
+                this.fetchData();         // 重新加载数据
+            }
+        }
+    });
+
+    app.use(ElementPlus);  // 注册ElementPlus插件
+    app.mount('#app');     // 挂载Vue应用到DOM
+</script>
+</body>
+</html>
